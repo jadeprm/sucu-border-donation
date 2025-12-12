@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบลงทะเบียนและติดตามสิ่งของบริจาค</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Google Font: Prompt for better Thai look -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Configure Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#EC4899', // Pink tone from the image
+                        'secondary': '#FDD8E0',
+                        'accent': '#6366F1',
+                        'success': '#10B981',
+                        'warning': '#F59E0B',
+                    },
+                    fontFamily: {
+                        // Change font to Prompt
+                        sans: ['Prompt', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for better look */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #EC4899;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #D9467F;
+        }
+        .card {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            transition: transform 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+
+    <div id="loading-overlay" class="fixed inset-0 bg-gray-50 flex items-center justify-center z-50 transition-opacity duration-300">
+        <div class="flex flex-col items-center">
+            <svg class="animate-spin -ml-1 mr-3 h-8 w-8 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <p class="mt-3 text-primary font-semibold">กำลังโหลดระบบ...</p>
+        </div>
+    </div>
+
+    <header class="bg-primary text-white shadow-lg p-4 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold">ระบบติดตามสิ่งของบริจาค</h1>
+            <div class="flex items-center space-x-4 text-sm">
+                <div id="user-info-display" class="hidden">
+                    <p>เข้าสู่ระบบโดย: <span id="user-email" class="font-semibold">...</span></p>
+                </div>
+                <div>
+                    <p>App ID: <span id="app-id" class="font-mono">...</span></p>
+                    <p>User ID: <span id="user-id" class="font-mono">...</span></p>
+                </div>
+                <button id="logout-button" class="hidden bg-red-500 hover:bg-red-600 text-white font-bold py-1 px-3 rounded-lg transition duration-200">
+                    ออกจากระบบ
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-8">
+
+        <!-- Authentication View (Login/Signup) -->
+        <div id="view-auth" class="min-h-[50vh] flex items-center justify-center">
+            <div class="w-full max-w-md">
+                <section class="card bg-white p-6 rounded-xl shadow-xl space-y-6">
+                    <h2 class="text-3xl font-bold text-gray-800 text-center" id="auth-title">เข้าสู่ระบบ</h2>
+                    
+                    <form id="auth-form" class="space-y-4">
+                        <div>
+                            <label for="auth-email" class="block text-sm font-semibold text-gray-700 mb-1">อีเมล</label>
+                            <input type="email" id="auth-email" required placeholder="example@email.com" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary"/>
+                        </div>
+                        <div>
+                            <label for="auth-password" class="block text-sm font-semibold text-gray-700 mb-1">รหัสผ่าน</label>
+                            <input type="password" id="auth-password" required placeholder="********" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary"/>
+                        </div>
+                        <button type="submit" id="auth-submit-btn" class="w-full bg-primary hover:bg-pink-600 text-white font-bold py-3 rounded-lg transition duration-200 shadow-md">
+                            เข้าสู่ระบบ
+                        </button>
+                    </form>
+
+                    <div id="auth-message" class="mt-4 text-center font-medium text-red-500"></div>
+
+                    <p class="text-center text-sm">
+                        <span id="auth-toggle-text">ยังไม่มีบัญชี?</span> 
+                        <button id="auth-toggle-btn" class="text-primary hover:text-pink-600 font-semibold">ลงทะเบียน</button>
+                    </p>
+                </section>
+            </div>
+        </div>
+        
+        <!-- Main Application Content (Hidden until authenticated) -->
+        <div id="main-app-content" class="hidden">
+            <!-- Tab Navigation for switching views -->
+            <nav class="mb-8 border-b border-gray-200 sticky top-16 bg-gray-50 z-30">
+                <ul class="flex space-x-4">
+                    <li>
+                        <button id="tab-dashboard" data-view="dashboard" class="py-3 px-4 text-lg font-semibold border-b-4 border-transparent text-gray-500 hover:text-primary hover:border-primary transition duration-150">
+                            ข้อมูลภาพรวมและการติดตาม
+                        </button>
+                    </li>
+                    <li>
+                        <button id="tab-register" data-view="register" class="py-3 px-4 text-lg font-semibold border-b-4 border-transparent text-gray-500 hover:text-primary hover:border-primary transition duration-150">
+                            ลงทะเบียนสิ่งของบริจาค
+                        </button>
+                    </li>
+                </ul>
+            </nav>
+
+            <div id="app-content">
+                
+                <!-- 1. Dashboard View (Data, Locations, CSV) -->
+                <div id="view-dashboard" class="space-y-8">
+                    
+                    <!-- Donation Summary Dashboard (Real-time) -->
+                    <section class="card bg-white p-6 rounded-xl">
+                        <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">ยอดรวมสิ่งของบริจาค (เรียลไทม์)</h2>
+                        <!-- Dashboard items will be injected here (now clickable) -->
+                        <div id="donation-dashboard" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
+                            
+                        </div>
+                    </section>
+
+                    <!-- Donation Locations (Real-time) -->
+                    <section class="card bg-white p-6 rounded-xl">
+                        <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">สถานที่รับบริจาค</h2>
+                        <div id="location-list" class="space-y-3">
+                            <p class="text-gray-500">กำลังโหลดข้อมูลสถานที่...</p>
+                            <!-- Location items will be injected here -->
+                        </div>
+                    </section>
+
+                    <!-- CSV Control Panel -->
+                    <section class="card bg-white p-6 rounded-xl">
+                        <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">การจัดการข้อมูล (CSV)</h2>
+                        <div class="flex flex-col md:flex-row gap-4">
+                            <!-- Export Button -->
+                            <button id="export-data" class="flex-1 bg-success hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md">
+                                ดาวน์โหลดข้อมูลทั้งหมด (.csv)
+                            </button>
+
+                            <!-- Import Input -->
+                            <div class="flex-1">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">อัปโหลดข้อมูลบริจาค (.csv)</label>
+                                <input type="file" id="import-csv" accept=".csv" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-secondary file:text-primary hover:file:bg-pink-100"/>
+                            </div>
+                        </div>
+                        <p id="csv-status" class="mt-3 text-sm text-gray-500"></p>
+                    </section>
+                </div>
+
+                <!-- 2. Registration View (Form) -->
+                <div id="view-register" class="space-y-8 hidden">
+                    <div class="max-w-2xl mx-auto">
+                        <section class="card bg-primary p-6 rounded-xl shadow-xl">
+                            <h2 class="text-2xl font-bold text-white mb-6">ลงทะเบียนสิ่งของบริจาค</h2>
+                            <form id="donation-form" class="space-y-4">
+                                
+                                <div>
+                                    <label for="item-category" class="block text-white font-semibold mb-2">ประเภทสิ่งของ</label>
+                                    <select id="item-category" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-accent focus:border-accent">
+                                        <option value="" disabled selected>เลือกประเภท</option>
+                                        <!-- Options will be injected by JS -->
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label for="item-name" class="block text-white font-semibold mb-2">ชื่อสิ่งของ</label>
+                                    <input type="text" id="item-name" required placeholder="เช่น ผ้าห่ม 5 ผืน" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-accent focus:border-accent"/>
+                                </div>
+
+                                <div>
+                                    <label for="item-quantity" class="block text-white font-semibold mb-2">จำนวน</label>
+                                    <input type="number" id="item-quantity" required min="1" value="1" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-accent focus:border-accent"/>
+                                </div>
+
+                                <div>
+                                    <label for="donor-name" class="block text-white font-semibold mb-2">ชื่อ/หน่วยงานผู้บริจาค (ไม่บังคับ)</label>
+                                    <input type="text" id="donor-name" placeholder="ชื่อผู้ติดต่อ/หน่วยงาน" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-accent focus:border-accent"/>
+                                </div>
+
+                                <button type="submit" class="w-full bg-accent hover:bg-indigo-700 text-white font-bold py-3 rounded-lg transition duration-200 shadow-lg mt-4">
+                                    บันทึกการบริจาค
+                                </button>
+                            </form>
+                            <div id="form-message" class="mt-4 text-center font-medium"></div>
+                        </section>
+                    </div>
+                </div>
+
+            </div> <!-- End app-content -->
+        </div> <!-- End main-app-content -->
+    </main>
+    
+    <!-- Donation Details Modal (Added for viewing details) -->
+    <div id="details-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+            <header class="p-4 border-b flex justify-between items-center bg-primary text-white rounded-t-xl">
+                <h3 class="text-xl font-bold">รายละเอียดสิ่งของ: <span id="modal-category-title"></span></h3>
+                <button id="close-modal" class="text-white hover:text-gray-200 text-2xl leading-none">&times;</button>
+            </header>
+            <div class="p-6 overflow-y-auto flex-grow">
+                <p id="modal-loading-status" class="text-center text-gray-500 font-semibold text-lg hidden">กำลังโหลดข้อมูล...</p>
+                <div id="modal-details-content" class="space-y-3">
+                    <!-- Detailed list will be injected here -->
+                </div>
+            </div>
+            <footer class="p-4 border-t text-right">
+                <button class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded-lg" onclick="document.getElementById('details-modal').classList.add('hidden')">ปิด</button>
+            </footer>
+        </div>
+    </div>
+    <!-- End Donation Details Modal -->
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, addDoc, setDoc, onSnapshot, collection, query, where, getDocs, serverTimestamp, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // IMPORTANT: Log level set to Debug for Canvas environment
+        setLogLevel('Debug');
+
+        // --- GLOBAL VARIABLES (Provided by Canvas Environment) ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { /* Mock config */ };
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        document.getElementById('app-id').textContent = appId;
+
+        // Donation Categories based on the user's image
+        const DONATION_CATEGORIES = [
+            "เครื่องนอน",
+            "ของใช้ส่วนตัว",
+            "ยาและสุขภาพ",
+            "อาหาร-เครื่องดื่ม",
+            "ของใช้สำหรับเด็ก",
+            "เครื่องใช้-เครื่องนุ่งห่ม"
+        ];
+        
+        // Initial Mock Location Data (for demonstration)
+        const INITIAL_LOCATIONS = [
+            { name: "อาคารจุลจักรพงษ์ (ฝั่งป้ายอาคาร)", status: "เปิด 24 ชม.", notes: "โปรดนำสิ่งของแยกตามหมวดหมู่", lat: 13.7381, lng: 100.5284 },
+            { name: "อาคารจามจุรี 10", status: "รับบริจาค 10:00-20:00 น.", notes: "เฉพาะวันที่ 10-12 ธ.ค. 2568", lat: 13.7390, lng: 100.5310 }
+        ];
+
+        // --- FIREBASE INITIALIZATION ---
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        
+        let userId = null;
+        let isAuthReady = false;
+        let authMode = 'login'; // 'login' or 'signup'
+
+        // --- UTILITY FUNCTIONS ---
+
+        /**
+         * Path for public donation data collection.
+         * Note: Donations must remain public for the dashboard to aggregate all entries.
+         * The security enhancement is ensuring only authenticated users can *write*.
+         * @param {string} collectionName - 'donations' or 'locations'.
+         */
+        const getPublicCollectionPath = (collectionName) => 
+            `/artifacts/${appId}/public/data/${collectionName}`;
+
+        /**
+         * CSV to Array of Objects converter.
+         * @param {string} csv - CSV data string.
+         * @returns {Array<Object>}
+         */
+        function csvToObjects(csv) {
+            const lines = csv.split('\n').filter(line => line.trim() !== '');
+            if (lines.length === 0) return [];
+
+            const headers = lines[0].split(',').map(h => h.trim());
+            const data = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',');
+                if (values.length === headers.length) {
+                    const obj = {};
+                    headers.forEach((header, index) => {
+                        // Use the raw value for CSV parsing, trim whitespace
+                        obj[header] = values[index].trim().replace(/^"|"$/g, ''); // Remove quotes if present
+                    });
+                    data.push(obj);
+                }
+            }
+            return data;
+        }
+
+        /**
+         * Array of Objects to CSV converter.
+         * @param {Array<Object>} data - Array of objects.
+         * @returns {string} - CSV string.
+         */
+        function objectsToCsv(data) {
+            if (data.length === 0) return "";
+
+            // Create headers (keys from the first object)
+            const headers = Object.keys(data[0]);
+            const csvRows = [];
+            
+            // Add header row
+            csvRows.push(headers.join(','));
+
+            // Add data rows
+            for (const row of data) {
+                const values = headers.map(header => {
+                    const value = row[header];
+                    // Handle potential commas in string values by quoting
+                    let stringValue = String(value);
+                    return (stringValue.includes(',') || stringValue.includes('\n') || stringValue.includes('"')) ? `"${stringValue.replace(/"/g, '""')}"` : stringValue;
+                });
+                csvRows.push(values.join(','));
+            }
+
+            return csvRows.join('\n');
+        }
+
+        /**
+         * Downloads a string as a file.
+         * @param {string} content - The content to download.
+         * @param {string} filename - The name of the file.
+         * @param {string} contentType - The MIME type.
+         */
+        function downloadFile(content, filename, contentType) {
+            const blob = new Blob([content], { type: contentType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // --- FIREBASE AUTHENTICATION AND SETUP ---
+
+        /**
+         * Initializes Firebase and sets up the Auth State Listener.
+         */
+        async function setupAuth() {
+            // Attempt initial sign-in if token exists (from Canvas environment)
+            try {
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                    console.log("Signed in with custom token.");
+                } else {
+                    await signInAnonymously(auth);
+                    console.log("Signed in anonymously for initialization.");
+                }
+            } catch (error) {
+                console.error("Initial authentication failed:", error);
+            }
+
+            // Listen for auth state change to update UI and fetch data
+            onAuthStateChanged(auth, (user) => {
+                const mainAppContent = document.getElementById('main-app-content');
+                const authView = document.getElementById('view-auth');
+                const userDisplay = document.getElementById('user-info-display');
+                const userEmailEl = document.getElementById('user-email');
+                const logoutBtn = document.getElementById('logout-button');
+                
+                if (user && user.email) {
+                    // User is logged in via Email/Password
+                    userId = user.uid;
+                    document.getElementById('user-id').textContent = userId;
+                    userEmailEl.textContent = user.email;
+                    
+                    authView.classList.add('hidden');
+                    mainAppContent.classList.remove('hidden');
+                    userDisplay.classList.remove('hidden');
+                    logoutBtn.classList.remove('hidden');
+                    isAuthReady = true;
+
+                    // Start listeners and data population
+                    populateCategoryOptions();
+                    listenForDonations();
+                    listenForLocations();
+                    initializeLocations();
+                    switchView('dashboard'); // Ensure dashboard is visible
+                    console.log(`User logged in: ${user.email}`);
+
+                } else if (user && !user.email) {
+                    // Anonymous or Custom token user (for initial setup/mock environment)
+                    userId = user.uid || crypto.randomUUID();
+                    document.getElementById('user-id').textContent = 'Anon-' + userId.substring(0, 8);
+                    
+                    // Do not show main app content for Email/Password secured flow
+                    authView.classList.remove('hidden');
+                    mainAppContent.classList.add('hidden');
+                    userDisplay.classList.add('hidden');
+                    logoutBtn.classList.add('hidden');
+                    isAuthReady = false; // System is ready, but user must login
+                    
+                    console.log("System initialized. Awaiting Email/Password login.");
+
+                } else {
+                    // No user signed in (logged out)
+                    userId = null;
+                    document.getElementById('user-id').textContent = 'N/A';
+                    authView.classList.remove('hidden');
+                    mainAppContent.classList.add('hidden');
+                    userDisplay.classList.add('hidden');
+                    logoutBtn.classList.add('hidden');
+                    isAuthReady = false;
+                    console.log("User logged out. Showing auth view.");
+                }
+                
+                // Hide loading overlay once state is determined
+                document.getElementById('loading-overlay').classList.add('opacity-0', 'invisible');
+            });
+        }
+
+        /**
+         * Toggles between Login and Signup modes in the auth form.
+         */
+        function toggleAuthMode() {
+            authMode = authMode === 'login' ? 'signup' : 'login';
+            const titleEl = document.getElementById('auth-title');
+            const submitBtn = document.getElementById('auth-submit-btn');
+            const toggleTextEl = document.getElementById('auth-toggle-text');
+            const toggleBtnEl = document.getElementById('auth-toggle-btn');
+            const messageEl = document.getElementById('auth-message');
+
+            messageEl.textContent = ''; // Clear previous message
+            
+            if (authMode === 'login') {
+                titleEl.textContent = 'เข้าสู่ระบบ';
+                submitBtn.textContent = 'เข้าสู่ระบบ';
+                toggleTextEl.textContent = 'ยังไม่มีบัญชี?';
+                toggleBtnEl.textContent = 'ลงทะเบียน';
+            } else {
+                titleEl.textContent = 'ลงทะเบียนผู้ใช้ใหม่';
+                submitBtn.textContent = 'ลงทะเบียน';
+                toggleTextEl.textContent = 'มีบัญชีอยู่แล้ว?';
+                toggleBtnEl.textContent = 'เข้าสู่ระบบ';
+            }
+        }
+
+        /**
+         * Handles the authentication form submission (Login or Signup).
+         */
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            const messageEl = document.getElementById('auth-message');
+            const submitBtn = document.getElementById('auth-submit-btn');
+
+            messageEl.textContent = 'กำลังดำเนินการ...';
+            submitBtn.disabled = true;
+
+            try {
+                if (authMode === 'signup') {
+                    await createUserWithEmailAndPassword(auth, email, password);
+                    messageEl.textContent = 'ลงทะเบียนสำเร็จ! กำลังเข้าสู่ระบบ...';
+                } else {
+                    await signInWithEmailAndPassword(auth, email, password);
+                    messageEl.textContent = 'เข้าสู่ระบบสำเร็จ!';
+                }
+                // Auth state listener handles UI update upon successful login/signup
+
+            } catch (error) {
+                console.error("Auth error:", error);
+                let errorMessage = 'เกิดข้อผิดพลาดในการยืนยันตัวตน';
+                if (error.code) {
+                    switch (error.code) {
+                        case 'auth/invalid-email':
+                            errorMessage = 'รูปแบบอีเมลไม่ถูกต้อง';
+                            break;
+                        case 'auth/user-disabled':
+                            errorMessage = 'บัญชีนี้ถูกระงับ';
+                            break;
+                        case 'auth/user-not-found':
+                        case 'auth/wrong-password':
+                            errorMessage = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+                            break;
+                        case 'auth/email-already-in-use':
+                            errorMessage = 'อีเมลนี้ถูกใช้ในการลงทะเบียนแล้ว';
+                            break;
+                        case 'auth/weak-password':
+                            errorMessage = 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร';
+                            break;
+                        case 'auth/operation-not-allowed':
+                            errorMessage = 'ข้อผิดพลาด: การลงชื่อเข้าใช้ด้วยอีเมล/รหัสผ่านยังไม่ได้เปิดใช้งาน กรุณาตรวจสอบการตั้งค่า Firebase Console ในส่วน "Authentication" และเปิดใช้งานวิธีลงชื่อเข้าใช้ "Email/Password"';
+                            break;
+                        default:
+                            errorMessage = `ข้อผิดพลาด: ${error.message}`;
+                    }
+                }
+                messageEl.textContent = errorMessage;
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = authMode === 'login' ? 'เข้าสู่ระบบ' : 'ลงทะเบียน';
+            }
+        });
+
+        // Toggle button listener
+        document.getElementById('auth-toggle-btn').addEventListener('click', toggleAuthMode);
+        
+        // Logout button listener
+        document.getElementById('logout-button').addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+                console.log("User signed out.");
+                // Auth state listener handles UI update
+            } catch (error) {
+                console.error("Logout error:", error);
+                // Simple feedback for logout error
+            }
+        });
+
+        // --- FIREBASE DATA MANAGEMENT ---
+
+        /**
+         * Initializes mock location data if the collection is empty.
+         */
+        async function initializeLocations() {
+            // Locations are public data and should be accessible regardless of email/password login,
+            // but we ensure the setup logic runs only once after the initial anonymous user state is set.
+            if (!auth.currentUser) return; // Wait for initial auth state
+
+            const locationsRef = collection(db, getPublicCollectionPath('locations'));
+            try {
+                const snapshot = await getDocs(locationsRef);
+                if (snapshot.empty) {
+                    console.log("Location collection empty, initializing mock data...");
+                    for (const loc of INITIAL_LOCATIONS) {
+                        // Use name as part of the document ID for simplicity, or just addDoc
+                        await addDoc(locationsRef, {
+                            name: loc.name,
+                            status: loc.status,
+                            notes: loc.notes,
+                            lat: loc.lat,
+                            lng: loc.lng,
+                            addedBy: 'SystemInit', // Default ID for initial data
+                            createdAt: serverTimestamp()
+                        });
+                    }
+                    console.log("Mock locations added.");
+                } else {
+                    console.log("Locations already exist.");
+                }
+            } catch (error) {
+                console.error("Error initializing locations:", error);
+            }
+        }
+
+        /**
+         * Saves a new donation record.
+         */
+        async function saveDonation(data) {
+            if (!isAuthReady || !auth.currentUser || !auth.currentUser.email) {
+                return { success: false, message: "กรุณาเข้าสู่ระบบก่อนลงทะเบียนการบริจาค" };
+            }
+
+            // Keep donations in a public collection so the dashboard can aggregate
+            const donationsRef = collection(db, getPublicCollectionPath('donations'));
+            
+            try {
+                await addDoc(donationsRef, {
+                    category: data.category,
+                    itemName: data.itemName,
+                    quantity: parseInt(data.quantity),
+                    donorName: data.donorName || 'ไม่ระบุ',
+                    registeredBy: auth.currentUser.uid, // Use authenticated UID
+                    registeredByEmail: auth.currentUser.email, // Store email for traceability
+                    timestamp: serverTimestamp()
+                });
+                return { success: true, message: "บันทึกข้อมูลการบริจาคเรียบร้อยแล้ว!" };
+            } catch (error) {
+                console.error("Error adding donation:", error);
+                return { success: false, message: `เกิดข้อผิดพลาดในการบันทึก: ${error.message}` };
+            }
+        }
+
+        /**
+         * Listens for real-time changes in the 'donations' collection and updates the dashboard.
+         */
+        function listenForDonations() {
+            // Listeners are activated in onAuthStateChanged when user logs in
+            if (!auth.currentUser || !auth.currentUser.email) return;
+
+            const q = query(collection(db, getPublicCollectionPath('donations')));
+            const dashboardEl = document.getElementById('donation-dashboard');
+            
+            onSnapshot(q, (snapshot) => {
+                const categoryCounts = DONATION_CATEGORIES.reduce((acc, cat) => ({ ...acc, [cat]: 0 }), {});
+                let totalItems = 0;
+
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    if (data.category && DONATION_CATEGORIES.includes(data.category)) {
+                        categoryCounts[data.category] += (data.quantity || 0);
+                        totalItems += (data.quantity || 0);
+                    }
+                });
+
+                // Update Dashboard UI
+                dashboardEl.innerHTML = `
+                    <div class="p-4 bg-secondary text-primary rounded-lg shadow-inner font-bold col-span-2 sm:col-span-3 md:col-span-6 text-center">
+                        ยอดรวมสิ่งของที่ลงทะเบียนทั้งหมด: ${totalItems.toLocaleString()} ชิ้น
+                    </div>
+                    ${DONATION_CATEGORIES.map(category => `
+                        <div class="dashboard-category-card p-4 bg-white border border-gray-200 rounded-xl text-center cursor-pointer hover:bg-pink-50 transition duration-150" data-category="${category}">
+                            <p class="text-xl font-bold text-primary">${categoryCounts[category].toLocaleString()}</p>
+                            <p class="text-sm text-gray-600">${category}</p>
+                            <span class="text-xs text-accent mt-1 block font-semibold">คลิกดูรายละเอียด &gt;</span>
+                        </div>
+                    `).join('')}
+                `;
+                
+                // Add click listeners *after* innerHTML update
+                document.querySelectorAll('.dashboard-category-card').forEach(card => {
+                    card.addEventListener('click', () => {
+                        showDonationDetails(card.dataset.category);
+                    });
+                });
+
+                console.log("Dashboard updated with real-time donation data.");
+
+            }, (error) => {
+                console.error("Error listening to donations:", error);
+                dashboardEl.innerHTML = `<p class="text-red-500">เกิดข้อผิดพลาดในการโหลดข้อมูลเรียลไทม์: ${error.message}</p>`;
+            });
+        }
+
+        /**
+         * Listens for real-time changes in the 'locations' collection and updates the list.
+         */
+        function listenForLocations() {
+            // Listeners are activated in onAuthStateChanged when user logs in
+            if (!auth.currentUser || !auth.currentUser.email) return;
+
+            const q = query(collection(db, getPublicCollectionPath('locations')));
+            const locationListEl = document.getElementById('location-list');
+
+            onSnapshot(q, (snapshot) => {
+                if (snapshot.empty) {
+                    locationListEl.innerHTML = `<p class="text-gray-500">ยังไม่มีสถานที่รับบริจาคในระบบ</p>`;
+                    return;
+                }
+                
+                locationListEl.innerHTML = snapshot.docs.map(doc => {
+                    const loc = doc.data();
+                    // Format timestamp
+                    const time = loc.createdAt ? new Date(loc.createdAt.toDate()).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '';
+                    
+                    return `
+                        <div class="p-4 bg-gray-50 border border-gray-200 rounded-lg flex justify-between items-start">
+                            <div>
+                                <p class="text-lg font-bold text-gray-800">${loc.name}</p>
+                                <p class="text-primary font-semibold">${loc.status}</p>
+                                <p class="text-sm text-gray-600 mt-1">หมายเหตุ: ${loc.notes || 'ไม่มี'}</p>
+                            </div>
+                            <span class="text-xs text-gray-400 mt-1">อัปเดตล่าสุด: ${time}</span>
+                        </div>
+                    `;
+                }).join('');
+                console.log("Location list updated with real-time data.");
+            }, (error) => {
+                console.error("Error listening to locations:", error);
+                locationListEl.innerHTML = `<p class="text-red-500">เกิดข้อผิดพลาดในการโหลดข้อมูลสถานที่: ${error.message}</p>`;
+            });
+        }
+        
+        /**
+         * Queries Firestore for details of a specific category and displays them in a modal.
+         * @param {string} category - The category to filter by.
+         */
+        async function showDonationDetails(category) {
+            if (!isAuthReady || !auth.currentUser || !auth.currentUser.email) return;
+
+            const modalEl = document.getElementById('details-modal');
+            const titleEl = document.getElementById('modal-category-title');
+            const contentEl = document.getElementById('modal-details-content');
+            const statusEl = document.getElementById('modal-loading-status');
+            const closeModalBtn = document.getElementById('close-modal');
+
+            // Setup and show loading state
+            titleEl.textContent = category;
+            contentEl.innerHTML = '';
+            statusEl.classList.remove('hidden');
+            modalEl.classList.remove('hidden');
+            closeModalBtn.addEventListener('click', () => modalEl.classList.add('hidden'), { once: true });
+
+
+            try {
+                const donationsRef = collection(db, getPublicCollectionPath('donations'));
+                // Query for the specific category.
+                const q = query(donationsRef, where('category', '==', category));
+                const snapshot = await getDocs(q);
+
+                statusEl.classList.add('hidden');
+
+                if (snapshot.empty) {
+                    contentEl.innerHTML = '<p class="text-center text-gray-500 p-4">ไม่พบรายการบริจาคสำหรับหมวดหมู่นี้</p>';
+                    return;
+                }
+
+                // Prepare and sort the data locally by timestamp descending
+                const data = [];
+                snapshot.forEach(doc => {
+                    const docData = doc.data();
+                    data.push({
+                        itemName: docData.itemName,
+                        donorName: docData.donorName,
+                        quantity: docData.quantity,
+                        timestamp: docData.timestamp ? docData.timestamp.toDate() : new Date(0) // Use Epoch for missing timestamp
+                    });
+                });
+
+                // Sort by timestamp (most recent first)
+                data.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+                
+                // Add header row to the detail content
+                let htmlContent = `
+                    <div class="grid grid-cols-12 gap-2 p-2 font-bold text-sm text-gray-700 bg-gray-100 rounded-lg sticky top-0 z-10">
+                        <div class="col-span-5">ชื่อสิ่งของ</div>
+                        <div class="col-span-2 text-center">จำนวน</div>
+                        <div class="col-span-3">ผู้บริจาค</div>
+                        <div class="col-span-2 text-right">เวลาลงทะเบียน</div>
+                    </div>
+                `;
+
+                // Generate HTML list
+                htmlContent += data.map(item => {
+                    const formattedTime = item.timestamp.toLocaleString('th-TH', { 
+                        month: 'short', day: 'numeric', 
+                        hour: '2-digit', minute: '2-digit'
+                    });
+                    
+                    return `
+                        <div class="grid grid-cols-12 gap-2 p-3 border-b border-gray-100 items-center hover:bg-pink-50 transition duration-100 text-sm">
+                            <div class="col-span-5 font-medium text-gray-800">${item.itemName}</div>
+                            <div class="col-span-2 text-center text-primary font-bold">${item.quantity.toLocaleString()}</div>
+                            <div class="col-span-3 text-gray-600 truncate">${item.donorName}</div>
+                            <div class="col-span-2 text-xs text-gray-400 text-right">${formattedTime}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                contentEl.innerHTML = htmlContent;
+
+            } catch (error) {
+                console.error("Error fetching donation details:", error);
+                statusEl.classList.add('hidden');
+                contentEl.innerHTML = `<p class="text-center text-red-500 p-4">เกิดข้อผิดพลาดในการดึงรายละเอียด: ${error.message}</p>`;
+            }
+        }
+
+
+        // --- UI POPULATION & EVENT HANDLERS ---
+        
+        let currentView = 'dashboard';
+
+        /**
+         * Switches the active view/page.
+         * @param {string} viewName - 'dashboard' or 'register'.
+         */
+        function switchView(viewName) {
+            currentView = viewName;
+
+            // Hide/Show Views
+            document.getElementById('view-dashboard').classList.toggle('hidden', viewName !== 'dashboard');
+            document.getElementById('view-register').classList.toggle('hidden', viewName !== 'register');
+
+            // Style Tabs
+            const tabs = document.querySelectorAll('button[data-view]');
+            tabs.forEach(tab => {
+                const isActive = tab.dataset.view === viewName;
+                tab.classList.toggle('border-primary', isActive);
+                tab.classList.toggle('text-primary', isActive);
+                tab.classList.toggle('border-transparent', !isActive);
+                tab.classList.toggle('text-gray-500', !isActive);
+            });
+        }
+
+        // Initialize view switching event listeners
+        document.querySelectorAll('button[data-view]').forEach(button => {
+            button.addEventListener('click', (e) => {
+                switchView(e.target.dataset.view);
+            });
+        });
+
+
+        /**
+         * Populates the category dropdown in the donation form.
+         */
+        function populateCategoryOptions() {
+            const select = document.getElementById('item-category');
+            // Clear existing options first (in case of re-run)
+            select.innerHTML = '<option value="" disabled selected>เลือกประเภท</option>';
+            DONATION_CATEGORIES.forEach(category => {
+                const option = document.createElement('option');
+                option.value = category;
+                option.textContent = category;
+                select.appendChild(option);
+            });
+        }
+
+        /**
+         * Handles the donation form submission.
+         */
+        document.getElementById('donation-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const messageEl = document.getElementById('form-message');
+            const submitBtn = form.querySelector('button[type="submit"]');
+
+            // Check if user is authenticated (essential for secure submission)
+            if (!auth.currentUser || !auth.currentUser.email) {
+                 messageEl.className = 'mt-4 text-center font-medium text-warning bg-white p-2 rounded';
+                 messageEl.textContent = 'ข้อผิดพลาด: กรุณาเข้าสู่ระบบเพื่อลงทะเบียนการบริจาค';
+                 return;
+            }
+
+            // Collect form data
+            const donationData = {
+                category: document.getElementById('item-category').value,
+                itemName: document.getElementById('item-name').value,
+                quantity: document.getElementById('item-quantity').value,
+                donorName: document.getElementById('donor-name').value,
+            };
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'กำลังบันทึก...';
+            messageEl.className = 'mt-4 text-center font-medium text-white';
+            messageEl.textContent = 'กำลังบันทึกข้อมูล...';
+
+            const result = await saveDonation(donationData);
+
+            if (result.success) {
+                messageEl.className = 'mt-4 text-center font-medium text-success bg-white p-2 rounded';
+                form.reset();
+            } else {
+                messageEl.className = 'mt-4 text-center font-medium text-warning bg-white p-2 rounded';
+            }
+            messageEl.textContent = result.message;
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'บันทึกการบริจาค';
+
+            // Clear message after a delay
+            setTimeout(() => {
+                messageEl.textContent = '';
+            }, 5000);
+        });
+
+        // --- CSV EXPORT/IMPORT LOGIC ---
+
+        /**
+         * Handles the download button click (Export).
+         */
+        document.getElementById('export-data').addEventListener('click', async () => {
+            if (!isAuthReady || !auth.currentUser || !auth.currentUser.email) {
+                document.getElementById('csv-status').textContent = 'กรุณาเข้าสู่ระบบเพื่อดำเนินการดาวน์โหลด';
+                return;
+            }
+
+            const statusEl = document.getElementById('csv-status');
+            statusEl.textContent = 'กำลังดึงข้อมูล...';
+            
+            try {
+                const donationsRef = collection(db, getPublicCollectionPath('donations'));
+                const snapshot = await getDocs(donationsRef);
+                
+                const dataToExport = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    // Clean up data for CSV
+                    dataToExport.push({
+                        id: doc.id,
+                        category: data.category,
+                        itemName: data.itemName,
+                        quantity: data.quantity,
+                        donorName: data.donorName,
+                        registeredBy: data.registeredBy,
+                        registeredByEmail: data.registeredByEmail || 'N/A', // Include email
+                        timestamp: data.timestamp ? new Date(data.timestamp.toDate()).toISOString() : ''
+                    });
+                });
+
+                if (dataToExport.length === 0) {
+                    statusEl.textContent = 'ไม่พบข้อมูลการบริจาคให้ดาวน์โหลด';
+                    return;
+                }
+
+                const csvContent = objectsToCsv(dataToExport);
+                downloadFile(csvContent, `donations_export_${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv');
+                statusEl.textContent = `ดาวน์โหลดข้อมูลการบริจาค ${dataToExport.length} รายการเสร็จสมบูรณ์`;
+
+            } catch (error) {
+                console.error("Error exporting data:", error);
+                statusEl.textContent = `เกิดข้อผิดพลาดในการดาวน์โหลด: ${error.message}`;
+            }
+        });
+
+        /**
+         * Handles the file input change (Import).
+         */
+        document.getElementById('import-csv').addEventListener('change', async (event) => {
+            if (!isAuthReady || !auth.currentUser || !auth.currentUser.email) {
+                document.getElementById('csv-status').textContent = 'กรุณาเข้าสู่ระบบเพื่อดำเนินการอัปโหลด';
+                event.target.value = ''; 
+                return;
+            }
+
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const statusEl = document.getElementById('csv-status');
+            statusEl.textContent = 'กำลังประมวลผลไฟล์...';
+            
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const csvData = e.target.result;
+                const importedObjects = csvToObjects(csvData);
+                
+                if (importedObjects.length === 0) {
+                    statusEl.textContent = 'ไม่พบข้อมูลที่ถูกต้องในไฟล์ CSV';
+                    return;
+                }
+
+                let successfulImports = 0;
+                let failedImports = 0;
+                const donationsRef = collection(db, getPublicCollectionPath('donations'));
+
+                statusEl.textContent = `กำลังอัปโหลด ${importedObjects.length} รายการ...`;
+                
+                for (const obj of importedObjects) {
+                    // Validate required fields for donation
+                    const quantity = parseInt(obj.quantity);
+                    if (DONATION_CATEGORIES.includes(obj.category) && obj.itemName && !isNaN(quantity) && quantity > 0) {
+                        try {
+                            await addDoc(donationsRef, {
+                                category: obj.category,
+                                itemName: obj.itemName,
+                                quantity: quantity,
+                                donorName: obj.donorName || 'ไม่ระบุ (จาก CSV)',
+                                registeredBy: auth.currentUser.uid,
+                                registeredByEmail: auth.currentUser.email,
+                                timestamp: serverTimestamp()
+                            });
+                            successfulImports++;
+                        } catch (error) {
+                            console.error("Failed to import record:", obj, error);
+                            failedImports++;
+                        }
+                    } else {
+                        failedImports++;
+                    }
+                }
+
+                statusEl.textContent = `อัปโหลดเสร็จสมบูรณ์: สำเร็จ ${successfulImports} รายการ, ล้มเหลว ${failedImports} รายการ`;
+                // Clear the file input
+                event.target.value = ''; 
+            };
+            
+            reader.onerror = () => {
+                statusEl.textContent = 'เกิดข้อผิดพลาดในการอ่านไฟล์';
+            };
+
+            reader.readAsText(file);
+        });
+
+        // --- START APPLICATION ---
+        window.onload = () => {
+             setupAuth();
+             // Initial view is handled by onAuthStateChanged
+        };
+
+    </script>
+</body>
+</html>
